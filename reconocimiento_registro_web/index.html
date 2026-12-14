@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#711610" />
+    <title>Registro de personas | Reconocimiento facial UNI</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header class="course-header">
+        <div class="university-brand">
+          <img
+            class="uni-logo"
+            src="https://cris.uni.edu.pe/server/api/core/bitstreams/b3f02f49-e609-48c5-991b-4e3ab657a17a/content"
+            alt="Escudo de la Universidad Nacional de Ingeniería"
+          />
+          <div>
+            <p class="university-name">Universidad Nacional de Ingeniería</p>
+            <p class="program-name">Maestría en Inteligencia Artificial</p>
+          </div>
+        </div>
+        <p class="eyebrow">TRABAJO FINAL</p>
+        <h1>Registro de personas</h1>
+        <p class="course-name">Programación para Machine Learning</p>
+        <p>MIA · 1.er Ciclo · Sección B · 2026-2</p>
+        <p>Profesor: <strong>Dr. Ernesto Bringas Masgo</strong></p>
+      </header>
+
+      <section aria-labelledby="form-title">
+        <h2 id="form-title">Registrar persona o nuevas fotos</h2>
+        <p class="section-intro">
+          El DNI identifica a la persona. Si ya está registrada, puedes añadirle más fotos.
+        </p>
+
+        <form id="registration-form">
+          <div class="field-group">
+            <label for="nombre">Nombre completo</label>
+            <input id="nombre" name="nombre" type="text" maxlength="160" autocomplete="name" required />
+          </div>
+
+          <div class="field-group">
+            <label for="dni">DNI</label>
+            <input
+              id="dni"
+              name="dni"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="8"
+              pattern="[0-9]{8}"
+              aria-describedby="dni-help"
+              required
+            />
+            <small id="dni-help">Ingresa los 8 dígitos, sin espacios.</small>
+          </div>
+
+          <div class="field-group">
+            <label for="fotos">Fotos faciales</label>
+            <input
+              id="fotos"
+              name="fotos"
+              type="file"
+              accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp"
+              multiple
+            />
+            <small>JPG, PNG o BMP; hasta 10 fotos, 10 MB por foto y 28 MB en total.</small>
+          </div>
+
+          <div id="photo-list" class="photo-list" aria-live="polite"></div>
+
+          <div class="form-actions">
+            <button id="submit-button" type="submit">Registrar</button>
+            <button id="clear-button" class="button-secondary" type="reset">Limpiar</button>
+          </div>
+          <p id="registration-status" class="status-message" role="status" aria-live="polite">
+            Las fotos se procesarán para generar muestras faciales.
+          </p>
+        </form>
+      </section>
+
+      <section aria-labelledby="people-title">
+        <div class="table-heading">
+          <div>
+            <h2 id="people-title">Personas registradas</h2>
+            <p class="section-intro">Listado consultado desde Neon.</p>
+          </div>
+          <button id="refresh-button" class="button-secondary" type="button">Actualizar</button>
+        </div>
+
+        <p id="people-status" class="status-message" role="status" aria-live="polite">
+          Cargando personas…
+        </p>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">N.º</th>
+                <th scope="col">DNI</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Muestras</th>
+                <th scope="col">Registrada</th>
+              </tr>
+            </thead>
+            <tbody id="people-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="team-section" aria-labelledby="team-title">
+        <h2 id="team-title">Integrantes del equipo</h2>
+        <div class="table-wrapper team-table-wrapper">
+          <table class="team-table">
+            <thead>
+              <tr>
+                <th scope="col">Apellidos</th>
+                <th scope="col">Nombres</th>
+                <th scope="col">Profesión</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Garcia Capcha</td><td>Roberto Santos</td><td>Ingeniero Geólogo</td></tr>
+              <tr><td>Molleapaza Chura</td><td>Rodrigo Nestor</td><td>Ingeniero de Industrias alimentarias</td></tr>
+              <tr><td>Pacheco Abregu</td><td>Erika</td><td>Ingeniera Industrial</td></tr>
+              <tr><td>Vargas Pablo</td><td>Pedro Emilio</td><td>Ingeniero de Sistemas</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        <p>Las imágenes se envían a la API para procesarlas; el navegador no se conecta directamente a Neon.</p>
+      </footer>
+    </main>
+  </body>
+</html>

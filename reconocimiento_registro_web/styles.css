@@ -1,0 +1,215 @@
+:root {
+  --uni-granate: #711610;
+  --uni-gris: #9a999d;
+  --uni-arena: #e6d9aa;
+  --texto: #252525;
+  --fondo: #faf9f6;
+  --borde: #d8d5cf;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  max-width: 920px;
+  margin: 28px auto;
+  padding: 0 16px;
+  color: var(--texto);
+  background: var(--fondo);
+  font-family: Arial, sans-serif;
+  line-height: 1.45;
+}
+
+main {
+  padding: 20px 24px 24px;
+  border-top: 6px solid var(--uni-granate);
+  background: #fff;
+}
+
+.course-header {
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--uni-arena);
+}
+
+.university-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.uni-logo {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+
+.university-brand p,
+.course-header > p { margin: 4px 0; }
+
+.university-name,
+.course-header h1,
+.course-header .eyebrow,
+section h2 { color: var(--uni-granate); }
+
+.university-name { font-weight: 700; }
+.program-name,
+.course-header > p { color: #555; }
+
+.course-header .eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.course-header h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(1.65rem, 5vw, 2rem);
+}
+
+section {
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid var(--borde);
+}
+
+section h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.section-intro { margin: 0 0 16px; color: #555; }
+
+.field-group {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+}
+
+label { font-weight: 700; }
+
+input[type="text"],
+input[type="file"] {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #aaa;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--uni-arena);
+  outline-offset: 2px;
+}
+
+small { color: #5f5f5f; }
+
+button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--uni-granate);
+  border-radius: 3px;
+  background: var(--uni-granate);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) { background: #5d100c; }
+button:disabled { border-color: var(--uni-gris); background: var(--uni-gris); cursor: wait; }
+
+.button-secondary {
+  border-color: var(--uni-gris);
+  background: #fff;
+  color: #333;
+}
+
+.button-secondary:hover:not(:disabled) { background: #f1f0ed; }
+
+.form-actions,
+.table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.form-actions { justify-content: flex-start; margin-top: 16px; }
+.table-heading { margin-bottom: 8px; }
+.table-heading .section-intro { margin-bottom: 0; }
+
+.status-message { min-height: 1.5em; margin: 10px 0; color: #555; }
+.status-message.error { color: #a21c24; }
+.status-message.success { color: #17653a; }
+
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.photo-card {
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  background: #fff;
+}
+
+.photo-card img {
+  display: block;
+  width: 100%;
+  height: 116px;
+  object-fit: cover;
+  background: #f0efec;
+}
+
+.photo-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px;
+}
+
+.photo-name {
+  overflow: hidden;
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-photo {
+  min-height: 30px;
+  padding: 3px 8px;
+  border-color: #aaa;
+  background: #fff;
+  color: #333;
+  font-size: 0.8rem;
+}
+
+.table-wrapper { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 10px 9px; border-bottom: 1px solid #e4e2dd; }
+th { background: #f5f3ef; color: #333; font-size: 0.9rem; }
+td { font-size: 0.94rem; }
+td:first-child, th:first-child { width: 58px; text-align: center; }
+tbody tr:hover { background: #fbfaf7; }
+
+.team-table-wrapper { margin-top: 10px; }
+.team-table td:first-child,
+.team-table th:first-child { width: auto; text-align: left; }
+.team-table { min-width: 560px; }
+
+footer { margin-top: 18px; color: #666; font-size: 0.86rem; }
+footer p { margin: 0; }
+
+@media (max-width: 560px) {
+  body { margin: 12px auto; padding: 0 10px; }
+  main { padding: 15px 13px 18px; }
+  .uni-logo { width: 52px; height: 52px; }
+  section { padding: 12px; }
+  .table-heading { align-items: flex-start; }
+  th, td { padding: 8px 7px; }
+}
