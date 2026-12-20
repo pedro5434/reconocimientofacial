@@ -6,7 +6,7 @@
 - Validación del nombre: de 2 a 30 caracteres, letras con tildes, espacios, guiones o apóstrofes.
 - El DNI admite solo 8 dígitos y conserva ceros iniciales.
 - Selección de una foto JPG, JPEG, PNG o BMP por registro.
-- Tabla de personas desde Neon con numerador, DNI, nombre, cantidad de muestras faciales y fecha de registro.
+- Tabla de personas desde Neon con numerador, DNI, nombre y fecha de registro.
 - Carga de la lista al abrir la página y botón **Actualizar**.
 - Ventana emergente para indicar resultado del proceso.
 
@@ -16,7 +16,7 @@ La página no guarda las imágenes. Las envía a la API para extraer las muestra
 
 El frontend usa la base `https://programacionmia-fqdubdbvhqhchtbd.eastus2-01.azurewebsites.net/api`:
 
-- `GET /personas`: JSON con `personas`, una lista de `{ "dni", "nombre", "cantidad_muestras", "creado_en" }`.
+- `GET /personas`: JSON con `personas`, una lista de `{ "dni", "nombre", "creado_en" }`.
 - `POST /registrar_fotos`: `multipart/form-data` con `nombre`, `dni` y un campo repetido `fotos` por cada archivo.
 
 El POST solo registra personas nuevas. Si ya existe el DNI o el nombre, responde HTTP 409 con `codigo: "PERSONA_DUPLICADA"` y detalles por campo. Para fotos repetidas devuelve `duplicadas` y `detalle_duplicadas`; las fotos inválidas aparecen en `omitidas` y `detalle_omitidas`. El frontend presenta esos datos en una ventana emergente.

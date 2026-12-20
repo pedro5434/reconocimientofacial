@@ -189,7 +189,7 @@ function renderPeople(personas) {
   if (personas.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
-    cell.colSpan = 5;
+    cell.colSpan = 4;
     cell.textContent = "Aún no hay personas registradas.";
     row.append(cell);
     peopleTableBody.append(row);
@@ -202,7 +202,6 @@ function renderPeople(personas) {
       index + 1,
       persona.dni ?? "—",
       persona.nombre ?? "—",
-      persona.cantidad_muestras ?? persona.muestras ?? persona.total_muestras ?? 0,
       formatDate(persona.creado_en ?? persona.fecha_registro ?? persona.created_at),
     ];
 
@@ -279,9 +278,9 @@ async function submitRegistration(event) {
     const skipped = result.omitidas ?? result.no_detectadas ?? 0;
     const duplicates = Number(result.duplicadas ?? 0);
     const registeredCount = Number(registered ?? 0);
-    const summary = Number.isFinite(registeredCount)
-      ? `${registeredCount} muestra(s) nueva(s) registrada(s)`
-      : "Registro completado";
+    const summary = registeredCount > 0
+      ? "La persona y su foto se registraron correctamente"
+      : "No se registró una foto nueva";
     const notes = [];
     if (Number(skipped) > 0) notes.push(`${skipped} foto(s) no válida(s) o sin rostro`);
     if (duplicates > 0) notes.push(`${duplicates} foto(s) duplicada(s)`);
