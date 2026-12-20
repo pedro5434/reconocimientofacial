@@ -20,7 +20,7 @@ URL_NEON_EN_CODIGO = "xxxxxxxxxxxx"
 
 # Representa fallos de conexión o consulta al acceder a Neon.
 class ErrorGaleria(Exception):
-    """Error entendible por el cliente al consultar la galería."""
+    """Error entendible por el usuario al consultar la galería."""
 
 
 # Indica que la solicitud intenta crear una persona con datos ya registrados.
@@ -223,9 +223,9 @@ class RepositorioNeon:
         except (TypeError, ValueError):
             return 64
 
-    # Recupera personas y cuenta sus muestras para la tabla de registro.
-    def consultar_personas(self) -> list[tuple[str | None, str, int, datetime | None]]:
-        """Devuelve DNI, nombre, número de muestras y fecha de registro."""
+    # Recupera la identidad y fecha de registro de cada persona.
+    def consultar_personas(self) -> list[tuple[str | None, str, datetime | None]]:
+        """Devuelve DNI, nombre y fecha de registro, sin contar muestras."""
         conexion = None
         try:
             conexion = psycopg2.connect(self.url)
@@ -234,16 +234,10 @@ class RepositorioNeon:
                     """
                     SELECT p.dni,
                            p.nombre,
-                           COUNT(m.id)::INTEGER AS cantidad_muestras,
                            p.creado_en
                     FROM personas AS p
-                    LEFT JOIN muestras_faciales AS m
-                        ON m.persona_dni = p.dni
-                       AND m.modelo = %s
-                    GROUP BY p.dni, p.nombre, p.creado_en
                     ORDER BY p.nombre, p.dni
-                    """,
-                    (MODELO_FACIAL,),
+                    """
                 )
                 filas = cursor.fetchall()
             return filas
@@ -299,15 +293,14 @@ class ServicioGaleria:
 
     # Convierte las filas de personas en el resumen para la tabla web.
     def obtener_personas(self) -> dict:
-        """Prepara las personas y el total de muestras para la tabla de registro."""
+        """Prepara DNI, nombre y fecha para la tabla de registro."""
         personas = []
         # [CURSO: LISTAS Y DICCIONARIOS] Cada persona se representa como un diccionario JSON.
-        for dni, nombre, cantidad_muestras, creado_en in self.repositorio.consultar_personas():
+        for dni, nombre, creado_en in self.repositorio.consultar_personas():
             personas.append(
                 {
                     "dni": dni.strip() if dni else None,
                     "nombre": str(nombre).strip(),
-                    "cantidad_muestras": int(cantidad_muestras),
                     "creado_en": creado_en.isoformat() if creado_en else None,
                 }
             )

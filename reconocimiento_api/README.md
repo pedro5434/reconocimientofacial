@@ -2,7 +2,7 @@
 
 La Function `obtener_muestras` expone `GET /api/muestras`. Consulta en Neon las filas de `muestras_faciales` cuyo modelo es `opencv_sface_2021dec`, valida el `bytea` y devuelve cada embedding como 128 números JSON.
 
-La Function `obtener_personas` expone `GET /api/personas`. Devuelve DNI, nombre, cantidad de muestras del modelo SFace y fecha de registro para la tabla de la web.
+La Function `obtener_personas` expone `GET /api/personas`. Devuelve DNI, nombre y fecha de registro para la tabla de la web, sin contar las muestras faciales.
 
 La Function `registrar_fotos` expone `POST /api/registrar_fotos`. Recibe `multipart/form-data` con `nombre`, `dni` y uno o más archivos bajo el campo `fotos`. YuNet busca el rostro mayor de cada imagen y SFace calcula el embedding. Las imágenes se procesan en memoria y no se guardan; Neon recibe la persona, las muestras faciales y dos huellas de cada foto. El registro se rechaza con HTTP 409 si el DNI o el nombre ya existen. La comparación del nombre ignora mayúsculas, tildes en vocales y espacios repetidos; `n` y `ñ` siguen siendo diferentes.
 
@@ -14,7 +14,7 @@ Si el DNI o el nombre ya existe, el endpoint responde HTTP 409 con `codigo: "PER
 
 Los tres handlers usan el esquema de `schema.sql`: `personas.dni` es la clave primaria y `muestras_faciales.persona_dni` es su clave foránea. El esquema no conserva la ruta ni el archivo original. Para una base nueva, ejecuta `schema.sql`.
 
-`GET /api/personas` devuelve, por ejemplo, `{ "cantidad": 1, "personas": [{ "dni": "73248916", "nombre": "Pedro Vargas", "cantidad_muestras": 2, "creado_en": "2026-12-12T02:34:18+00:00" }] }`.
+`GET /api/personas` devuelve, por ejemplo, `{ "cantidad": 1, "personas": [{ "dni": "73248916", "nombre": "Pedro Vargas", "creado_en": "2026-12-12T02:34:18+00:00" }] }`.
 
 ## Estructura
 

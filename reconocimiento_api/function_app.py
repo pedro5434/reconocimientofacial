@@ -41,7 +41,7 @@ def obtener_muestras(req: func.HttpRequest) -> func.HttpResponse:
         datos = ServicioGaleria().obtener_muestras()
         return respuesta_json(datos)
     except ErrorGaleria as error:
-        logging.exception("No se pudo preparar la galería facial.")
+        logging.exception("No se pudo preparar la obtención de muestras faciales.")
         return respuesta_json({"error": str(error)}, codigo_http=500)
 
 
