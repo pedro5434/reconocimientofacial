@@ -22,6 +22,25 @@ let detector = null;
 let recognizer = null;
 let gallery = [];
 let analysisInProgress = false;
+// CAMBIO FUTURO: recordar qué DNI ya generaron una petición en esta sesión.
+// const personasProcesadasEnSesion = new Set();
+
+// CAMBIO FUTURO: la API debe exponer POST /api/registrar_reconocimiento.
+// Ese endpoint guardaría el DNI identificado y la fecha/hora en Neon.
+// const RECOGNITION_LOG_URL = "https://<tu-function-app>/api/registrar_reconocimiento";
+
+// CAMBIO FUTURO: enviar la identificación sin bloquear analyzeFrame().
+// async function reportarReconocimiento(persona) {
+//   const dni = String(persona.id);
+//   if (personasProcesadasEnSesion.has(dni)) return;
+//   personasProcesadasEnSesion.add(dni); // Se marca antes del await para evitar peticiones concurrentes.
+//   const response = await fetch(RECOGNITION_LOG_URL, {
+//     method: "POST",
+//     headers: { "Content-Type": "application/json" },
+//     body: JSON.stringify({ dni }),
+//   });
+//   if (!response.ok) throw new Error(`La API respondió HTTP ${response.status}.`);
+// }
 
 function setMessage(message, isError = false) {
   note.textContent = message;
@@ -63,6 +82,7 @@ function prepareGallery(rows, people = []) {
   const nameById = new Map(people.map((person) => [String(person.id), person.nombre]));
   const parsed = rows.map((row) => {
     if (row.modelo && row.modelo !== "opencv_sface_2021dec") return null;
+    // CAMBIO FUTURO: este identificador es el DNI y sirve como clave para deduplicar eventos.
     const personId = row.persona_id ?? row.person_id ?? row.id ?? null;
     const embedding = decodeEmbedding(row.embedding);
     if (!embedding) return null;
@@ -294,6 +314,8 @@ function analyzeFrame() {
       const match = findBestMatch(embedding);
       if (match && match.score >= SIMILARITY_THRESHOLD) {
         results.push({ box, name: match.name, score: match.score });
+        // CAMBIO FUTURO: conservar una sola llamada por persona en esta sesión.
+        // void reportarReconocimiento(match).catch((error) => console.error("No se guardó el reconocimiento:", error));
       } else {
         results.push({ box, name: "", score: match?.score ?? null });
       }
@@ -328,6 +350,8 @@ function processVideoFrames() {
 
 async function startCapture() {
   startButton.disabled = true;
+  // CAMBIO FUTURO: reiniciar el control para una sesión de cámara nueva.
+  // personasProcesadasEnSesion.clear();
   setMessage("Cargando las personas registradas desde la API…");
   try {
     gallery = await loadGallery();
