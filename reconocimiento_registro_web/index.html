@@ -30,15 +30,24 @@
       </header>
 
       <section aria-labelledby="form-title">
-        <h2 id="form-title">Registrar persona o nuevas fotos</h2>
+        <h2 id="form-title">Registrar persona</h2>
         <p class="section-intro">
-          El DNI identifica a la persona. Si ya está registrada, puedes añadirle más fotos.
+          El DNI y el nombre deben ser únicos. Una persona registrada no puede volver a registrarse.
         </p>
 
-        <form id="registration-form">
+        <form id="registration-form" novalidate>
           <div class="field-group">
             <label for="nombre">Nombre completo</label>
-            <input id="nombre" name="nombre" type="text" maxlength="160" autocomplete="name" required />
+            <input
+              id="nombre"
+              name="nombre"
+              type="text"
+              minlength="2"
+              maxlength="30"
+              autocomplete="name"
+              required
+            />
+            <small>De 2 a 30 caracteres: letras, tildes, espacios, guiones o apóstrofes.</small>
           </div>
 
           <div class="field-group">
@@ -58,15 +67,14 @@
           </div>
 
           <div class="field-group">
-            <label for="fotos">Fotos faciales</label>
+            <label for="fotos">Foto facial</label>
             <input
               id="fotos"
               name="fotos"
               type="file"
               accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp"
-              multiple
             />
-            <small>JPG, PNG o BMP; hasta 10 fotos, 10 MB por foto y 28 MB en total.</small>
+            <small>JPG, PNG o BMP; una foto por registro, hasta 10 MB.</small>
           </div>
 
           <div id="photo-list" class="photo-list" aria-live="polite"></div>
@@ -134,5 +142,15 @@
         <p>Las imágenes se envían a la API para procesarlas; el navegador no se conecta directamente a Neon.</p>
       </footer>
     </main>
+
+    <dialog id="result-dialog" class="result-dialog" aria-labelledby="result-title">
+      <div class="result-dialog-content">
+        <p id="result-kind" class="result-kind"></p>
+        <h2 id="result-title">Resultado del registro</h2>
+        <p id="result-message" class="result-message"></p>
+        <ul id="result-details" class="result-details" hidden></ul>
+        <button id="close-result" type="button">Cerrar</button>
+      </div>
+    </dialog>
   </body>
 </html>

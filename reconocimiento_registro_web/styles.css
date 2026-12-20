@@ -143,6 +143,36 @@ button:disabled { border-color: var(--uni-gris); background: var(--uni-gris); cu
 .status-message.error { color: #a21c24; }
 .status-message.success { color: #17653a; }
 
+.result-dialog {
+  width: min(480px, calc(100% - 28px));
+  padding: 0;
+  border: 1px solid var(--borde);
+  border-top: 5px solid var(--uni-granate);
+  border-radius: 5px;
+  color: var(--texto);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 22%);
+}
+
+.result-dialog::backdrop { background: rgb(25 20 18 / 48%); }
+.result-dialog[data-kind="error"] { border-top-color: #a21c24; }
+.result-dialog[data-kind="warning"] { border-top-color: #9b6b00; }
+.result-dialog-content { padding: 22px; }
+.result-kind {
+  margin: 0 0 5px;
+  color: var(--uni-granate);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.result-dialog[data-kind="error"] .result-kind { color: #a21c24; }
+.result-dialog[data-kind="warning"] .result-kind { color: #795500; }
+.result-dialog h2 { margin: 0 0 8px; color: var(--texto); }
+.result-message { margin: 0; }
+.result-details { display: grid; gap: 7px; margin: 14px 0; padding-left: 22px; }
+.result-details li { overflow-wrap: anywhere; }
+.result-dialog button { display: block; margin: 18px 0 0 auto; }
+
 .photo-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

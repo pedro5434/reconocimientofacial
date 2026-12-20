@@ -3,8 +3,10 @@ const PEOPLE_URL = `${API_BASE_URL}/personas`;
 const REGISTER_URL = `${API_BASE_URL}/registrar_fotos`;
 const ACCEPTED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".bmp"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_TOTAL_IMAGE_BYTES = 28 * 1024 * 1024;
-const MAX_PHOTOS = 10;
+const MAX_TOTAL_IMAGE_BYTES = MAX_IMAGE_BYTES;
+const MAX_PHOTOS = 1;
+const NAME_PATTERN = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u;
+const NAME_DISALLOWED_PATTERN = /[^\p{L}\p{M} '\u2019-]/gu;
 
 const registrationForm = document.querySelector("#registration-form");
 const nameInput = document.querySelector("#nombre");
@@ -16,6 +18,12 @@ const registrationStatus = document.querySelector("#registration-status");
 const peopleStatus = document.querySelector("#people-status");
 const peopleTableBody = document.querySelector("#people-table-body");
 const refreshButton = document.querySelector("#refresh-button");
+const resultDialog = document.querySelector("#result-dialog");
+const resultKind = document.querySelector("#result-kind");
+const resultTitle = document.querySelector("#result-title");
+const resultMessage = document.querySelector("#result-message");
+const resultDetails = document.querySelector("#result-details");
+const closeResultButton = document.querySelector("#close-result");
 
 let selectedPhotos = [];
 const previewUrls = new Map();
@@ -23,6 +31,37 @@ const previewUrls = new Map();
 function setStatus(element, message, kind = "") {
   element.textContent = message;
   element.className = `status-message ${kind}`.trim();
+}
+
+// Muestra un resultado de registro accesible y seguro en un cuadro emergente.
+function showResultDialog(title, message, details = [], kind = "success") {
+  resultDialog.dataset.kind = kind;
+  resultKind.textContent = kind === "error" ? "Error" : kind === "warning" ? "Aviso" : "Correcto";
+  resultTitle.textContent = title;
+  resultMessage.textContent = message;
+  resultDetails.replaceChildren();
+
+  for (const detail of details) {
+    const item = document.createElement("li");
+    item.textContent = detail;
+    resultDetails.append(item);
+  }
+  resultDetails.hidden = details.length === 0;
+
+  if (typeof resultDialog.showModal === "function") {
+    resultDialog.showModal();
+  } else {
+    window.alert(`${title}\n\n${message}${details.length ? `\n\n${details.join("\n")}` : ""}`);
+  }
+}
+
+// Convierte detalles estructurados de la API en líneas legibles para el popup.
+function formatApiDetails(rows = []) {
+  return rows.map((row) => {
+    if (row.campo) return `${row.campo.toUpperCase()}: ${row.mensaje || row.codigo}`;
+    const origen = row.archivo ? `${row.archivo}: ` : "";
+    return `${origen}${row.mensaje || row.motivo || row.codigo || "No se pudo procesar."}`;
+  });
 }
 
 async function readJson(response) {
@@ -33,7 +72,10 @@ async function readJson(response) {
     // La respuesta podría no contener JSON si el servicio devolvió un error de plataforma.
   }
   if (!response.ok) {
-    throw new Error(data.error || data.mensaje || `La API respondió HTTP ${response.status}.`);
+    const error = new Error(data.error || data.mensaje || `La API respondió HTTP ${response.status}.`);
+    error.payload = data;
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -104,7 +146,7 @@ function addSelectedPhotos(files) {
     }
     if (selectedPhotos.some((existing) => sameFile(existing, file))) continue;
     if (selectedPhotos.length >= MAX_PHOTOS) {
-      rejected.push(`${file.name}: máximo ${MAX_PHOTOS} fotos por envío`);
+      rejected.push(`${file.name}: solo puedes seleccionar una foto por registro`);
       continue;
     }
     const totalActual = selectedPhotos.reduce((total, photo) => total + photo.size, 0);
@@ -121,6 +163,7 @@ function addSelectedPhotos(files) {
   renderPhotoList();
   if (rejected.length) {
     setStatus(registrationStatus, `No se agregaron: ${rejected.join("; ")}.`, "error");
+    showResultDialog("No se pudieron agregar algunas fotos", "Revisa estos archivos:", rejected, "error");
   } else if (added) {
     setStatus(registrationStatus, `${selectedPhotos.length} foto(s) listas para enviar.`);
   }
@@ -191,22 +234,34 @@ async function loadPeople() {
 
 async function submitRegistration(event) {
   event.preventDefault();
-  const nombre = nameInput.value.trim();
+  const nombre = nameInput.value.trim().replace(/\s+/gu, " ");
   const dni = dniInput.value.trim();
 
   if (!nombre) {
     setStatus(registrationStatus, "Escribe el nombre de la persona.", "error");
-    nameInput.focus();
+    showResultDialog("Falta el nombre", "Escribe el nombre de la persona.", [], "error");
+    return;
+  }
+  if (nombre.length < 2 || nombre.length > 30) {
+    const message = "El nombre debe tener entre 2 y 30 caracteres.";
+    setStatus(registrationStatus, message, "error");
+    showResultDialog("Longitud de nombre no válida", message, [], "error");
+    return;
+  }
+  if (!NAME_PATTERN.test(nombre)) {
+    const message = "Usa solo letras, tildes, espacios, guiones o apóstrofes.";
+    setStatus(registrationStatus, message, "error");
+    showResultDialog("Caracteres no válidos", message, [], "error");
     return;
   }
   if (!/^\d{8}$/.test(dni)) {
     setStatus(registrationStatus, "El DNI debe tener exactamente 8 dígitos.", "error");
-    dniInput.focus();
+    showResultDialog("DNI no válido", "El DNI debe tener exactamente 8 dígitos.", [], "error");
     return;
   }
   if (selectedPhotos.length === 0) {
     setStatus(registrationStatus, "Selecciona al menos una foto válida.", "error");
-    photoInput.focus();
+    showResultDialog("Faltan fotos", "Selecciona al menos una foto válida.", [], "error");
     return;
   }
 
@@ -222,17 +277,47 @@ async function submitRegistration(event) {
     const result = await readJson(response);
     const registered = result.muestras_registradas ?? result.registradas ?? result.cantidad_registrada;
     const skipped = result.omitidas ?? result.no_detectadas ?? 0;
-    const summary = Number.isFinite(Number(registered))
-      ? `${registered} muestra(s) registrada(s)`
+    const duplicates = Number(result.duplicadas ?? 0);
+    const registeredCount = Number(registered ?? 0);
+    const summary = Number.isFinite(registeredCount)
+      ? `${registeredCount} muestra(s) nueva(s) registrada(s)`
       : "Registro completado";
-    const skippedSummary = Number(skipped) > 0 ? `; ${skipped} foto(s) sin rostro válido` : "";
+    const notes = [];
+    if (Number(skipped) > 0) notes.push(`${skipped} foto(s) no válida(s) o sin rostro`);
+    if (duplicates > 0) notes.push(`${duplicates} foto(s) duplicada(s)`);
+    const details = [
+      ...formatApiDetails(result.detalle_duplicadas),
+      ...formatApiDetails(result.detalle_omitidas),
+    ];
+    const kind = registeredCount === 0 ? "error" : notes.length ? "warning" : "success";
+    const title = registeredCount === 0
+      ? "No se registraron muestras nuevas"
+      : notes.length
+        ? "Registro completado con observaciones"
+        : "Registro exitoso";
+    const message = `${summary}${notes.length ? `. ${notes.join("; ")}` : "."}`;
 
-    setStatus(registrationStatus, `${summary}${skippedSummary}.`, "success");
-    registrationForm.reset();
-    clearSelectedPhotos();
-    await loadPeople();
+    setStatus(registrationStatus, message, kind === "error" ? "error" : "success");
+    showResultDialog(title, message, details, kind);
+    if (registeredCount > 0) {
+      registrationForm.reset();
+      clearSelectedPhotos();
+      await loadPeople();
+    }
   } catch (error) {
-    setStatus(registrationStatus, `No se pudo completar el registro: ${error.message}`, "error");
+    const message = error.message || "Ocurrió un error al comunicarse con la API.";
+    const details = [
+      ...formatApiDetails(error.payload?.detalle),
+      ...formatApiDetails(error.payload?.detalle_omitidas),
+      ...formatApiDetails(error.payload?.detalle_duplicadas),
+    ];
+    setStatus(registrationStatus, `No se pudo completar el registro: ${message}`, "error");
+    showResultDialog(
+      error.payload?.codigo === "PERSONA_DUPLICADA" ? "Persona ya registrada" : "No se pudo completar el registro",
+      message,
+      details,
+      "error",
+    );
   } finally {
     submitButton.disabled = false;
   }
@@ -243,6 +328,30 @@ photoInput.addEventListener("change", () => {
   photoInput.value = "";
 });
 
+nameInput.addEventListener("input", () => {
+  const original = nameInput.value;
+  const cursor = nameInput.selectionStart ?? original.length;
+  const clean = original.replace(NAME_DISALLOWED_PATTERN, "");
+  if (clean === original) return;
+
+  const cursorAfterClean = original.slice(0, cursor).replace(NAME_DISALLOWED_PATTERN, "").length;
+  nameInput.value = clean;
+  nameInput.setSelectionRange(cursorAfterClean, cursorAfterClean);
+  setStatus(registrationStatus, "Se quitaron caracteres no permitidos del nombre.", "error");
+});
+
+dniInput.addEventListener("input", () => {
+  const original = dniInput.value;
+  const cursor = dniInput.selectionStart ?? original.length;
+  const prefix = original.slice(0, cursor).replace(/\D/gu, "").slice(0, 8);
+  const clean = original.replace(/\D/gu, "").slice(0, 8);
+  if (clean === original) return;
+
+  dniInput.value = clean;
+  dniInput.setSelectionRange(prefix.length, prefix.length);
+  setStatus(registrationStatus, "El DNI solo admite 8 dígitos numéricos.", "error");
+});
+
 registrationForm.addEventListener("submit", submitRegistration);
 registrationForm.addEventListener("reset", () => {
   window.setTimeout(() => {
@@ -251,6 +360,10 @@ registrationForm.addEventListener("reset", () => {
   });
 });
 refreshButton.addEventListener("click", loadPeople);
+closeResultButton.addEventListener("click", () => resultDialog.close());
+resultDialog.addEventListener("click", (event) => {
+  if (event.target === resultDialog) resultDialog.close();
+});
 window.addEventListener("pagehide", () => {
   for (const url of previewUrls.values()) URL.revokeObjectURL(url);
 });
