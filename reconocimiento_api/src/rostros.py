@@ -2,12 +2,29 @@
 
 from __future__ import annotations
 
+import hashlib
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
 import cv2
 import numpy as np
+
+
+# Calcula una huella exacta y otra visual sin conservar el archivo recibido.
+def calcular_huellas_imagen(contenido: bytes) -> tuple[str, str]:
+    """Devuelve SHA-256 y dHash de 64 bits de los píxeles decodificados."""
+    sha256 = hashlib.sha256(contenido).hexdigest()
+    imagen = cv2.imdecode(np.frombuffer(contenido, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    if imagen is None:
+        raise ValueError("OpenCV no pudo leer la imagen para calcular sus huellas.")
+
+    reducida = cv2.resize(imagen, (9, 8), interpolation=cv2.INTER_AREA)
+    bits = (reducida[:, 1:] > reducida[:, :-1]).reshape(-1)
+    valor = 0
+    for bit in bits:
+        valor = (valor << 1) | int(bit)
+    return sha256, f"{valor:016x}"
 
 
 # [CURSO: PROGRAMACIÓN ORIENTADA A OBJETOS] El motor agrupa detección y extracción facial.

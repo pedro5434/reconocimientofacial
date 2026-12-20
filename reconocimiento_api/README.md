@@ -4,11 +4,15 @@ La Function `obtener_muestras` expone `GET /api/muestras`. Consulta en Neon las 
 
 La Function `obtener_personas` expone `GET /api/personas`. Devuelve DNI, nombre, cantidad de muestras del modelo SFace y fecha de registro para la tabla de la web.
 
-La Function `registrar_fotos` expone `POST /api/registrar_fotos`. Recibe `multipart/form-data` con `nombre`, `dni` y uno o más archivos bajo el campo `fotos`. YuNet busca el rostro mayor de cada imagen y SFace calcula el embedding. Las imágenes se procesan en memoria y no se guardan; Neon recibe la persona y solo las muestras faciales válidas. Si el DNI ya existe, agrega las nuevas muestras a esa persona.
+La Function `registrar_fotos` expone `POST /api/registrar_fotos`. Recibe `multipart/form-data` con `nombre`, `dni` y uno o más archivos bajo el campo `fotos`. YuNet busca el rostro mayor de cada imagen y SFace calcula el embedding. Las imágenes se procesan en memoria y no se guardan; Neon recibe la persona, las muestras faciales y dos huellas de cada foto. El registro se rechaza con HTTP 409 si el DNI o el nombre ya existen. La comparación del nombre ignora mayúsculas, tildes en vocales y espacios repetidos; `n` y `ñ` siguen siendo diferentes.
+
+Antes de insertar, la API calcula SHA-256 de los bytes del archivo y un dHash de 64 bits de sus píxeles. SHA-256 detecta el mismo archivo; el dHash omite fotos visualmente muy parecidas cuando su distancia de Hamming es de hasta 4 bits. Las huellas se comparan con Neon y entre las fotos de la misma solicitud. La respuesta incluye `duplicadas` y `detalle_duplicadas`, con el archivo, el tipo de coincidencia y un código para cada foto.
+
+Si el DNI o el nombre ya existe, el endpoint responde HTTP 409 con `codigo: "PERSONA_DUPLICADA"` y una lista `detalle` que identifica el campo (`dni` o `nombre`) y su código específico. Cuando no hay colisión de persona pero sí fotos duplicadas, devuelve la cantidad y el detalle de esas fotos junto con las muestras nuevas registradas.
 
 ## Esquema de Neon
 
-Los tres handlers usan el esquema nuevo de `schema.sql`: `personas.dni` es la clave primaria y `muestras_faciales.persona_dni` es su clave foránea. El esquema no conserva la ruta ni el archivo original. Después de eliminar manualmente las tablas anteriores en Neon, ejecuta `schema.sql` antes de iniciar el registro. El archivo no contiene instrucciones `DROP`.
+Los tres handlers usan el esquema de `schema.sql`: `personas.dni` es la clave primaria y `muestras_faciales.persona_dni` es su clave foránea. El esquema no conserva la ruta ni el archivo original. Para una base nueva, ejecuta `schema.sql`.
 
 `GET /api/personas` devuelve, por ejemplo, `{ "cantidad": 1, "personas": [{ "dni": "73248916", "nombre": "Pedro Vargas", "cantidad_muestras": 2, "creado_en": "2026-12-12T02:34:18+00:00" }] }`.
 

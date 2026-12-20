@@ -7,7 +7,7 @@ import logging
 
 import azure.functions as func
 
-from src.galeria import ErrorGaleria, ServicioGaleria
+from src.galeria import ErrorGaleria, ErrorPersonaDuplicada, ServicioGaleria
 from src.json_utils import convertir_a_json
 from src.registro import ErrorSolicitudRegistro, ServicioRegistro
 
@@ -62,13 +62,24 @@ def obtener_personas(req: func.HttpRequest) -> func.HttpResponse:
 # Valida una solicitud con fotos y devuelve el resultado del registro.
 @app.route(route="registrar_fotos", methods=["POST"])
 def registrar_fotos(req: func.HttpRequest) -> func.HttpResponse:
-    """Registra una persona o agrega sus fotos convirtiéndolas en embeddings."""
+    """Registra una persona nueva y sus fotos como embeddings faciales."""
     try:
         datos = ServicioRegistro().registrar(req)
-        return respuesta_json(datos, codigo_http=201)
+        codigo_http = 201 if datos["muestras_registradas"] else 200
+        return respuesta_json(datos, codigo_http=codigo_http)
     except ErrorSolicitudRegistro as error:
         return respuesta_json(
             {"error": str(error), **error.datos}, codigo_http=error.codigo_http
+        )
+    except ErrorPersonaDuplicada as error:
+        return respuesta_json(
+            {
+                "estado": "rechazado",
+                "codigo": "PERSONA_DUPLICADA",
+                "error": str(error),
+                "detalle": error.detalle,
+            },
+            codigo_http=409,
         )
     except ErrorGaleria as error:
         logging.exception("No se pudo guardar el registro facial.")

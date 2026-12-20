@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from src.galeria import RepositorioNeon
-from src.rostros import MotorFacial, obtener_motor_facial
+from src.rostros import MotorFacial, calcular_huellas_imagen, obtener_motor_facial
 
 
 MAXIMO_CUERPO_BYTES = 30 * 1024 * 1024
@@ -74,7 +74,7 @@ class ServicioRegistro:
             )
 
         motor = self.motor or obtener_motor_facial()
-        embeddings = []
+        muestras = []
         omitidas = []
 
         # [CURSO: LISTAS] archivos es una colección de imágenes seleccionadas por la persona.
@@ -95,24 +95,37 @@ class ServicioRegistro:
                 continue
 
             try:
-                embeddings.append(motor.generar_embedding(contenido))
+                embedding = motor.generar_embedding(contenido)
+                sha256, hash_perceptual = calcular_huellas_imagen(contenido)
+                muestras.append((nombre_archivo, embedding, sha256, hash_perceptual))
             # [CURSO: EXCEPCIONES] Un archivo defectuoso no detiene el resto del lote.
             except ValueError as error:
                 omitidas.append({"archivo": nombre_archivo, "motivo": str(error)})
 
-        if not embeddings:
+        if not muestras:
             raise ErrorSolicitudRegistro(
                 "No se pudo registrar ninguna muestra facial.",
                 422,
-                {"muestras_registradas": 0, "omitidas": len(omitidas), "detalle_omitidas": omitidas},
+                {
+                    "estado": "rechazado",
+                    "codigo": "SIN_MUESTRAS_VALIDAS",
+                    "muestras_registradas": 0,
+                    "omitidas": len(omitidas),
+                    "duplicadas": 0,
+                    "detalle_omitidas": omitidas,
+                    "detalle_duplicadas": [],
+                },
             )
 
-        cantidad = self.repositorio.guardar_registro(nombre, dni, embeddings)
+        cantidad, duplicadas = self.repositorio.guardar_registro(nombre, dni, muestras)
         return {
+            "estado": "completado_con_omisiones" if omitidas or duplicadas else "completado",
             "dni": dni,
             "nombre": nombre,
             "muestras_registradas": cantidad,
             "omitidas": len(omitidas),
+            "duplicadas": len(duplicadas),
             "detalle_omitidas": omitidas,
+            "detalle_duplicadas": duplicadas,
             "fotos_guardadas": False,
         }

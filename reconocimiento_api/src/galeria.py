@@ -13,13 +13,25 @@ import psycopg2
 MODELO_FACIAL = "opencv_sface_2021dec"
 CANTIDAD_VALORES_EMBEDDING = 128
 TAMANO_EMBEDDING_BYTES = CANTIDAD_VALORES_EMBEDDING * np.dtype("<f4").itemsize
+UMBRAL_HASH_PERCEPTUAL = 4
 # Credencial local opcional: pega aquí tu URL completa de Neon entre las comillas.
-URL_NEON_EN_CODIGO = "xxxxxxxxxxxxxxxx"
+URL_NEON_EN_CODIGO = "xxxxxxxxxxxx"
 
 
 # Representa fallos de conexión o consulta al acceder a Neon.
 class ErrorGaleria(Exception):
     """Error entendible por el cliente al consultar la galería."""
+
+
+# Indica que la solicitud intenta crear una persona con datos ya registrados.
+class ErrorPersonaDuplicada(Exception):
+    """Se lanza cuando el DNI o el nombre ya pertenecen a una persona."""
+
+    # Conserva conflictos estructurados para que el handler los devuelva como JSON.
+    def __init__(self, detalle: list[dict[str, str]]):
+        """Guarda los campos duplicados y crea un mensaje general para logs."""
+        self.detalle = detalle
+        super().__init__("No se registró la persona porque el DNI o el nombre ya existen.")
 
 
 # [CURSO: PROGRAMACIÓN ORIENTADA A OBJETOS] El repositorio encapsula el acceso a Neon.
@@ -68,40 +80,148 @@ class RepositorioNeon:
             if conexion is not None:
                 conexion.close()
 
-    # Crea o actualiza a la persona y guarda sus embeddings en una transacción.
+    # Crea o actualiza a la persona y guarda solo muestras nuevas en una transacción.
     def guardar_registro(
-        self, nombre: str, dni: str, embeddings: list[np.ndarray]
-    ) -> int:
-        """Crea o actualiza a la persona e inserta embeddings en una transacción."""
+        self,
+        nombre: str,
+        dni: str,
+        muestras: list[tuple[str, np.ndarray, str, str]],
+    ) -> tuple[int, list[dict[str, str]]]:
+        """Guarda (archivo, embedding, SHA-256, dHash) y devuelve las duplicadas."""
         conexion = None
         try:
             conexion = psycopg2.connect(self.url)
             with conexion:
                 with conexion.cursor() as cursor:
+                    # Serializa registros concurrentes para que la consulta de duplicados sea coherente.
+                    cursor.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext('reconocimiento_muestras_dedup'))"
+                    )
                     cursor.execute(
                         """
-                        INSERT INTO personas (dni, nombre)
-                        VALUES (%s, %s)
-                        ON CONFLICT (dni) DO UPDATE
-                        SET nombre = EXCLUDED.nombre
+                        SELECT
+                            EXISTS (SELECT 1 FROM personas WHERE dni = %s),
+                            EXISTS (
+                                SELECT 1 FROM personas
+                                WHERE translate(
+                                    lower(regexp_replace(btrim(nombre), '[[:space:]]+', ' ', 'g')),
+                                    'áéíóúü', 'aeiouu'
+                                ) = translate(
+                                    lower(regexp_replace(btrim(%s), '[[:space:]]+', ' ', 'g')),
+                                    'áéíóúü', 'aeiouu'
+                                )
+                            )
                         """,
                         (dni, nombre),
                     )
-                    for embedding in embeddings:
+                    dni_existente, nombre_existente = cursor.fetchone()
+                    conflictos = []
+                    if dni_existente:
+                        conflictos.append(
+                            {
+                                "campo": "dni",
+                                "codigo": "DNI_YA_REGISTRADO",
+                                "mensaje": "El DNI ya está registrado.",
+                            }
+                        )
+                    if nombre_existente:
+                        conflictos.append(
+                            {
+                                "campo": "nombre",
+                                "codigo": "NOMBRE_YA_REGISTRADO",
+                                "mensaje": "El nombre ya está registrado.",
+                            }
+                        )
+                    if conflictos:
+                        raise ErrorPersonaDuplicada(conflictos)
+
+                    cursor.execute(
+                        """
+                        SELECT sha256, hash_perceptual
+                        FROM muestras_faciales
+                        WHERE sha256 IS NOT NULL OR hash_perceptual IS NOT NULL
+                        """
+                    )
+                    huellas_conocidas = cursor.fetchall()
+                    nuevas = []
+                    duplicadas = []
+
+                    # [CURSO: ESTRUCTURAS DE CONTROL] Compara cada archivo con Neon y el lote actual.
+                    for nombre_archivo, embedding, sha256, hash_perceptual in muestras:
+                        duplicado = None
+                        for sha_existente, hash_existente in huellas_conocidas:
+                            if sha_existente and sha_existente == sha256:
+                                duplicado = (
+                                    "sha256",
+                                    "La foto ya fue registrada (contenido idéntico).",
+                                )
+                                break
+                            if hash_existente and self._distancia_hamming(
+                                hash_existente, hash_perceptual
+                            ) <= UMBRAL_HASH_PERCEPTUAL:
+                                duplicado = (
+                                    "perceptual",
+                                    "La foto es visualmente muy similar a una ya registrada.",
+                                )
+                                break
+
+                        if duplicado:
+                            duplicadas.append(
+                                {
+                                    "archivo": nombre_archivo,
+                                    "tipo": duplicado[0],
+                                    "codigo": (
+                                        "FOTO_DUPLICADA_EXACTA"
+                                        if duplicado[0] == "sha256"
+                                        else "FOTO_VISUALMENTE_SIMILAR"
+                                    ),
+                                    "mensaje": duplicado[1],
+                                }
+                            )
+                            continue
+
+                        nuevas.append((embedding, sha256, hash_perceptual))
+                        # Incluye fotos aceptadas del lote para evitar duplicados dentro de la solicitud.
+                        huellas_conocidas.append((sha256, hash_perceptual))
+
+                    if not nuevas:
+                        return 0, duplicadas
+
+                    cursor.execute(
+                        "INSERT INTO personas (dni, nombre) VALUES (%s, %s)",
+                        (dni, nombre),
+                    )
+                    for embedding, sha256, hash_perceptual in nuevas:
                         vector_bytes = np.asarray(embedding, dtype="<f4").reshape(-1).tobytes()
                         cursor.execute(
                             """
-                            INSERT INTO muestras_faciales (persona_dni, modelo, embedding)
-                            VALUES (%s, %s, %s)
+                            INSERT INTO muestras_faciales
+                                (persona_dni, modelo, embedding, sha256, hash_perceptual)
+                            VALUES (%s, %s, %s, %s, %s)
                             """,
-                            (dni, MODELO_FACIAL, psycopg2.Binary(vector_bytes)),
+                            (
+                                dni,
+                                MODELO_FACIAL,
+                                psycopg2.Binary(vector_bytes),
+                                sha256,
+                                hash_perceptual,
+                            ),
                         )
-            return len(embeddings)
+            return len(nuevas), duplicadas
         except psycopg2.Error as error:
             raise ErrorGaleria("No se pudo guardar el registro en Neon.") from error
         finally:
             if conexion is not None:
                 conexion.close()
+
+    # Cuenta bits distintos entre dos huellas dHash hexadecimales de 64 bits.
+    @staticmethod
+    def _distancia_hamming(primera: str, segunda: str) -> int:
+        """Mide la diferencia entre dos dHash; valores pequeños indican similitud."""
+        try:
+            return (int(primera, 16) ^ int(segunda, 16)).bit_count()
+        except (TypeError, ValueError):
+            return 64
 
     # Recupera personas y cuenta sus muestras para la tabla de registro.
     def consultar_personas(self) -> list[tuple[str | None, str, int, datetime | None]]:
